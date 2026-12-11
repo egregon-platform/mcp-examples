@@ -1,0 +1,30 @@
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: call-example-postgres
+  namespace: integrations
+rules:
+  - apiGroups:
+      - egregon.ai
+    resources:
+      - mcps
+    resourceNames:
+      - example-postgres
+    verbs:
+      - get
+      - get_item
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: call-example-postgres
+  namespace: integrations
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: call-example-postgres
+subjects:
+  - apiGroup: rbac.authorization.k8s.io
+    kind: User
+    name: REPLACE_WITH_NATIVE_CALLER_USERNAME
+

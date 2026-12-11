@@ -1,0 +1,154 @@
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: mcp-sdk-integrations-example-postgres
+rules:
+  - apiGroups:
+      - egregon.ai
+    resources:
+      - mcps
+    verbs:
+      - get
+      - list
+      - watch
+  - apiGroups:
+      - egregon.ai
+    resources:
+      - mcps/status
+    verbs:
+      - patch
+  - apiGroups:
+      - ""
+    resources:
+      - events
+    verbs:
+      - create
+      - patch
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: mcp-sdk-integrations-example-postgres
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: mcp-sdk-integrations-example-postgres
+subjects:
+  - kind: ServiceAccount
+    name: mcp-controller-example-postgres
+    namespace: integrations
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: mcp-sdk-example-postgres
+  namespace: integrations
+rules:
+  - apiGroups:
+      - egregon.ai
+    resources:
+      - mcpcontrollers
+    resourceNames:
+      - example-postgres
+    verbs:
+      - get
+      - list
+      - watch
+  - apiGroups:
+      - coordination.k8s.io
+    resources:
+      - leases
+    verbs:
+      - get
+      - create
+      - update
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: mcp-sdk-example-postgres
+  namespace: integrations
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: mcp-sdk-example-postgres
+subjects:
+  - kind: ServiceAccount
+    name: mcp-controller-example-postgres
+    namespace: integrations
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: mcp-secret-example-postgres
+  namespace: integrations
+rules:
+  - apiGroups:
+      - ""
+    resources:
+      - secrets
+    resourceNames:
+      - example-postgres-login
+    verbs:
+      - get
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: mcp-secret-example-postgres
+  namespace: integrations
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: mcp-secret-example-postgres
+subjects:
+  - kind: ServiceAccount
+    name: mcp-controller-example-postgres
+    namespace: integrations
+---
+apiVersion: egregon.ai/v1alpha1
+kind: McpController
+metadata:
+  name: example-postgres
+  namespace: integrations
+spec:
+  workload_kind: Deployment
+  replicas: 1
+  image: registry.example.org/my-example-postgres:demo
+  resources:
+    requests:
+      cpu: 50m
+      memory: 64Mi
+    limits:
+      cpu: 500m
+      memory: 256Mi
+  network_policy:
+    external:
+      mode: Restricted
+      rules:
+        - fqdn: db.example.org
+          ports:
+            - port: 5432
+              protocol: TCP
+  env:
+    - name: DB_HOST
+      value: db.example.org
+    - name: DB_PORT
+      value: "5432"
+    - name: DB_NAME
+      value: example
+---
+apiVersion: egregon.ai/v1alpha1
+kind: Mcp
+metadata:
+  name: example-postgres
+  namespace: integrations
+spec:
+  controller_ref:
+    namespace: integrations
+    name: example-postgres
+  tools_whitelist:
+    - get_item
+  default_secret_name: example-postgres-login
+  allow_secret_override: false
+

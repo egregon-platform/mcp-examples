@@ -1,0 +1,7 @@
+bin/
+*.local.yaml
+*.local.yml
+*.local.json
+.env
+*.pem
+*.key

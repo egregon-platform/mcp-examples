@@ -1,0 +1,232 @@
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: mcp-sdk-integrations-example-mongodb
+rules:
+  - apiGroups:
+      - egregon.ai
+    resources:
+      - mcps
+    verbs:
+      - get
+      - list
+      - watch
+  - apiGroups:
+      - egregon.ai
+    resources:
+      - mcps/status
+    verbs:
+      - patch
+  - apiGroups:
+      - ""
+    resources:
+      - events
+    verbs:
+      - create
+      - patch
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: mcp-sdk-integrations-example-mongodb
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: mcp-sdk-integrations-example-mongodb
+subjects:
+  - kind: ServiceAccount
+    name: mcp-controller-example-mongodb
+    namespace: integrations
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: mcp-sdk-example-mongodb
+  namespace: integrations
+rules:
+  - apiGroups:
+      - egregon.ai
+    resources:
+      - mcpcontrollers
+    resourceNames:
+      - example-mongodb
+    verbs:
+      - get
+      - list
+      - watch
+  - apiGroups:
+      - coordination.k8s.io
+    resources:
+      - leases
+    verbs:
+      - get
+      - create
+      - update
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: mcp-sdk-example-mongodb
+  namespace: integrations
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: mcp-sdk-example-mongodb
+subjects:
+  - kind: ServiceAccount
+    name: mcp-controller-example-mongodb
+    namespace: integrations
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: mcp-secret-example-mongodb
+  namespace: integrations
+rules:
+  - apiGroups:
+      - ""
+    resources:
+      - secrets
+    resourceNames:
+      - example-mongodb-login
+    verbs:
+      - get
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: mcp-secret-example-mongodb
+  namespace: integrations
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: mcp-secret-example-mongodb
+subjects:
+  - kind: ServiceAccount
+    name: mcp-controller-example-mongodb
+    namespace: integrations
+---
+apiVersion: egregon.ai/v1alpha1
+kind: McpController
+metadata:
+  name: example-mongodb
+  namespace: integrations
+spec:
+  workload_kind: Deployment
+  replicas: 1
+  image: registry.example.org/my-example-mongodb:demo
+  resources:
+    requests:
+      cpu: 50m
+      memory: 64Mi
+    limits:
+      cpu: 500m
+      memory: 256Mi
+  network_policy:
+    external:
+      mode: Restricted
+      rules:
+        - fqdn: mongo.example.org
+          ports:
+            - port: 27017
+              protocol: TCP
+  ports:
+    - name: health
+      containerPort: 8080
+  startup_probe:
+    httpGet:
+      path: /startupz
+      port: health
+    periodSeconds: 2
+    failureThreshold: 30
+  readiness_probe:
+    httpGet:
+      path: /readyz
+      port: health
+    periodSeconds: 5
+  liveness_probe:
+    httpGet:
+      path: /livez
+      port: health
+    periodSeconds: 10
+  env:
+    - name: MONGODB_MCP_UPSTREAM_URL
+      value: http://127.0.0.1:3000/mcp
+    - name: MONGODB_SEED_HOSTS
+      value: mongo.example.org:27017
+    - name: MONGODB_AUTH_SOURCE
+      value: admin
+    - name: MONGODB_SERVER_SELECTION_TIMEOUT
+      value: 10s
+  upstream:
+    image: registry.example.org/my-mongodb-server:demo
+    env:
+      - name: MDB_MCP_TRANSPORT
+        value: http
+      - name: MDB_MCP_HTTP_HOST
+        value: 127.0.0.1
+      - name: MDB_MCP_HTTP_PORT
+        value: "3000"
+      - name: MDB_MCP_CONNECTION_SCOPE
+        value: session
+      - name: MDB_MCP_TELEMETRY
+        value: disabled
+      - name: MDB_MCP_LOGGERS
+        value: ""
+      - name: MDB_MCP_READ_ONLY
+        value: "false"
+      - name: MDB_MCP_CONNECTION_IDLE_TIMEOUT_MS
+        value: "0"
+      - name: MDB_MCP_IDLE_TIMEOUT_MS
+        value: "900000"
+      - name: MDB_MCP_NOTIFICATION_TIMEOUT_MS
+        value: "840000"
+    resources:
+      requests:
+        cpu: 50m
+        memory: 192Mi
+      limits:
+        cpu: 500m
+        memory: 768Mi
+    startup_probe:
+      exec:
+        command:
+          - node
+          - -e
+          - require('http').request({host:'127.0.0.1',port:3000,path:'/mcp',timeout:3000},r=>{r.resume();process.exit(r.statusCode<500?0:1)}).on('error',()=>process.exit(1)).on('timeout',function(){this.destroy();process.exit(1)}).end()
+      timeoutSeconds: 5
+      periodSeconds: 2
+      failureThreshold: 60
+    readiness_probe:
+      exec:
+        command:
+          - node
+          - -e
+          - require('http').request({host:'127.0.0.1',port:3000,path:'/mcp',timeout:3000},r=>{r.resume();process.exit(r.statusCode<500?0:1)}).on('error',()=>process.exit(1)).on('timeout',function(){this.destroy();process.exit(1)}).end()
+      timeoutSeconds: 5
+      periodSeconds: 10
+    liveness_probe:
+      exec:
+        command:
+          - node
+          - -e
+          - require('http').request({host:'127.0.0.1',port:3000,path:'/mcp',timeout:3000},r=>{r.resume();process.exit(r.statusCode<500?0:1)}).on('error',()=>process.exit(1)).on('timeout',function(){this.destroy();process.exit(1)}).end()
+      timeoutSeconds: 5
+      periodSeconds: 20
+---
+apiVersion: egregon.ai/v1alpha1
+kind: Mcp
+metadata:
+  name: example-mongodb
+  namespace: integrations
+spec:
+  controller_ref:
+    namespace: integrations
+    name: example-mongodb
+  tools_whitelist:
+    - list-databases
+    - list-collections
+    - find
+  default_secret_name: example-mongodb-login
+  allow_secret_override: false
+

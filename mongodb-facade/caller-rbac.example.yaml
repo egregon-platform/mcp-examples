@@ -1,0 +1,32 @@
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: call-example-mongodb
+  namespace: integrations
+rules:
+  - apiGroups:
+      - egregon.ai
+    resources:
+      - mcps
+    resourceNames:
+      - example-mongodb
+    verbs:
+      - get
+      - list-databases
+      - list-collections
+      - find
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: call-example-mongodb
+  namespace: integrations
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: call-example-mongodb
+subjects:
+  - apiGroup: rbac.authorization.k8s.io
+    kind: User
+    name: REPLACE_WITH_NATIVE_CALLER_USERNAME
+

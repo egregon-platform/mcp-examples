@@ -1,0 +1,31 @@
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: call-example-local-tools
+  namespace: integrations
+rules:
+  - apiGroups:
+      - egregon.ai
+    resources:
+      - mcps
+    resourceNames:
+      - example-local-tools
+    verbs:
+      - get
+      - echo
+      - clock
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: call-example-local-tools
+  namespace: integrations
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: call-example-local-tools
+subjects:
+  - apiGroup: rbac.authorization.k8s.io
+    kind: User
+    name: REPLACE_WITH_NATIVE_CALLER_USERNAME
+

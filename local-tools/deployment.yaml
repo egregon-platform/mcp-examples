@@ -1,0 +1,113 @@
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: mcp-sdk-integrations-example-local-tools
+rules:
+  - apiGroups:
+      - egregon.ai
+    resources:
+      - mcps
+    verbs:
+      - get
+      - list
+      - watch
+  - apiGroups:
+      - egregon.ai
+    resources:
+      - mcps/status
+    verbs:
+      - patch
+  - apiGroups:
+      - ""
+    resources:
+      - events
+    verbs:
+      - create
+      - patch
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: mcp-sdk-integrations-example-local-tools
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: mcp-sdk-integrations-example-local-tools
+subjects:
+  - kind: ServiceAccount
+    name: mcp-controller-example-local-tools
+    namespace: integrations
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: mcp-sdk-example-local-tools
+  namespace: integrations
+rules:
+  - apiGroups:
+      - egregon.ai
+    resources:
+      - mcpcontrollers
+    resourceNames:
+      - example-local-tools
+    verbs:
+      - get
+      - list
+      - watch
+  - apiGroups:
+      - coordination.k8s.io
+    resources:
+      - leases
+    verbs:
+      - get
+      - create
+      - update
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: mcp-sdk-example-local-tools
+  namespace: integrations
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: mcp-sdk-example-local-tools
+subjects:
+  - kind: ServiceAccount
+    name: mcp-controller-example-local-tools
+    namespace: integrations
+---
+apiVersion: egregon.ai/v1alpha1
+kind: McpController
+metadata:
+  name: example-local-tools
+  namespace: integrations
+spec:
+  workload_kind: Deployment
+  replicas: 1
+  image: registry.example.org/my-example-local-tools:demo
+  resources:
+    requests:
+      cpu: 50m
+      memory: 64Mi
+    limits:
+      cpu: 500m
+      memory: 256Mi
+  network_policy:
+    external:
+      mode: Restricted
+      rules: []
+---
+apiVersion: egregon.ai/v1alpha1
+kind: Mcp
+metadata:
+  name: example-local-tools
+  namespace: integrations
+spec:
+  controller_ref:
+    namespace: integrations
+    name: example-local-tools
+  tools_whitelist:
+    - echo
+    - clock
+

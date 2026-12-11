@@ -1,0 +1,31 @@
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: call-example-http-mcp
+  namespace: integrations
+rules:
+  - apiGroups:
+      - egregon.ai
+    resources:
+      - mcps
+    resourceNames:
+      - example-http-mcp
+    verbs:
+      - get
+      - get_issue
+      - search_issues
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: call-example-http-mcp
+  namespace: integrations
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: call-example-http-mcp
+subjects:
+  - apiGroup: rbac.authorization.k8s.io
+    kind: User
+    name: REPLACE_WITH_NATIVE_CALLER_USERNAME
+

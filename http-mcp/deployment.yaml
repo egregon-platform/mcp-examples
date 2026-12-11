@@ -1,0 +1,168 @@
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: mcp-sdk-integrations-example-http-mcp
+rules:
+  - apiGroups:
+      - egregon.ai
+    resources:
+      - mcps
+    verbs:
+      - get
+      - list
+      - watch
+  - apiGroups:
+      - egregon.ai
+    resources:
+      - mcps/status
+    verbs:
+      - patch
+  - apiGroups:
+      - ""
+    resources:
+      - events
+    verbs:
+      - create
+      - patch
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: mcp-sdk-integrations-example-http-mcp
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: mcp-sdk-integrations-example-http-mcp
+subjects:
+  - kind: ServiceAccount
+    name: mcp-controller-example-http-mcp
+    namespace: integrations
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: mcp-sdk-example-http-mcp
+  namespace: integrations
+rules:
+  - apiGroups:
+      - egregon.ai
+    resources:
+      - mcpcontrollers
+    resourceNames:
+      - example-http-mcp
+    verbs:
+      - get
+      - list
+      - watch
+  - apiGroups:
+      - coordination.k8s.io
+    resources:
+      - leases
+    verbs:
+      - get
+      - create
+      - update
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: mcp-sdk-example-http-mcp
+  namespace: integrations
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: mcp-sdk-example-http-mcp
+subjects:
+  - kind: ServiceAccount
+    name: mcp-controller-example-http-mcp
+    namespace: integrations
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: mcp-secret-example-http-mcp
+  namespace: integrations
+rules:
+  - apiGroups:
+      - ""
+    resources:
+      - secrets
+    resourceNames:
+      - example-http-headers
+    verbs:
+      - get
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: mcp-secret-example-http-mcp
+  namespace: integrations
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: mcp-secret-example-http-mcp
+subjects:
+  - kind: ServiceAccount
+    name: mcp-controller-example-http-mcp
+    namespace: integrations
+---
+apiVersion: egregon.ai/v1alpha1
+kind: McpController
+metadata:
+  name: example-http-mcp
+  namespace: integrations
+spec:
+  workload_kind: Deployment
+  replicas: 1
+  image: registry.example.org/my-example-http-mcp:demo
+  resources:
+    requests:
+      cpu: 50m
+      memory: 64Mi
+    limits:
+      cpu: 500m
+      memory: 256Mi
+  network_policy:
+    external:
+      mode: Restricted
+      rules:
+        - fqdn: issues.example.org
+          ports:
+            - port: 443
+              protocol: TCP
+  ports:
+    - name: health
+      containerPort: 8080
+  startup_probe:
+    httpGet:
+      path: /startupz
+      port: health
+    periodSeconds: 2
+    failureThreshold: 30
+  readiness_probe:
+    httpGet:
+      path: /readyz
+      port: health
+    periodSeconds: 5
+  liveness_probe:
+    httpGet:
+      path: /livez
+      port: health
+    periodSeconds: 10
+---
+apiVersion: egregon.ai/v1alpha1
+kind: Mcp
+metadata:
+  name: example-http-mcp
+  namespace: integrations
+spec:
+  controller_ref:
+    namespace: integrations
+    name: example-http-mcp
+  tools_whitelist:
+    - get_issue
+    - search_issues
+  default_secret_name: example-http-headers
+  allow_secret_override: false
+  url: https://issues.example.org/mcp
+
